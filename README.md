@@ -70,6 +70,7 @@ npm run test:vitest
 npm run integration
 npm run build
 npm run test:ui
+npm run test:external
 ```
 
 The two unit runners share the same cases. Integration builds a temporary fixture twice. UI tests load the static export in Chromium, exercise approval and rejection, and check the landing, issue and review views with axe at 1360 and 390 pixels.
@@ -87,6 +88,14 @@ The two unit runners share the same cases. Integration builds a temporary fixtur
 
 The 12 hand-labelled snippets produced 3 true positives, 0 false positives and 0 missed confirmed cases on the compiler fallback. Precision and recall were both 1.0 for this small test set. Review cases are a separate class. The sample build went from 3 browser failures to 2 after approving Search. These numbers do not predict performance on other applications.
 
+### Integration checks
+
+Run npm run test:external after the web build with ports 3000, 4317 and 3499 free. This starts the production dashboard export on loopback, opens Chromium, connects to the authenticated CLI, edits a label in a disposable two-route app, verifies both builds and checks SQLite history. Test files remain under the ignored work directory. No personal project is modified.
+
+The scanner logs its active backend. Set ACCESSFIX_REQUIRE_MORPH=1 to make a missing ts-morph dependency fail the test. The isolated scanner workflow requires this backend and installs only scanner dependencies.
+
+The default Gemini tests simulate the provider to check redaction, invalid replies and missing credentials. To run a real, potentially billable request, supply GEMINI_API_KEY and a supported GEMINI_MODEL in the ignored root .env, then run npm run test:gemini. It sends only two synthetic identifiers, handleDownload and DownloadIcon. No live provider result is inferred from the simulated tests.
+
 ## Deployment and limits
 
 Import the repository root on Vercel with the Other preset. vercel.json builds the static web export in apps/web/out. Never publish the CLI, local history or environment files. The public demo needs no credentials. It cannot open local directories.
@@ -94,11 +103,12 @@ Import the repository root on Vercel with the Other preset. vercel.json builds t
 - Only native button naming is covered. Runtime selectors and source locations are separate evidence. Dynamic states, CSS visibility, cross-component identifiers, localization and custom widgets need manual review. A passing check does not establish WCAG compliance.
 - The scanner walks .tsx and .jsx files. Only simple accessible-name edits and the known SearchIcon decoration are supported. A reduction in failures cannot establish semantic correctness. Review the action yourself.
 - Use stable routes without authentication or side effects. Selector changes can cause conservative rollbacks. Closing the process mid-write or a build modifying unrelated files is outside automatic restoration. Keep a version-control backup.
-- The offline development environment exercised the TypeScript fallback, Node test runner, built sample and static UI. The ts-morph adapter, Vitest runner, live Gemini calls and full external-project loopback connection still need independent validation. A clean registry installation was unavailable.
+- The local checks used the TypeScript fallback and Node runner. A real two-route scratch Next.js app passed the browser-to-CLI approval test, reducing one runtime finding to zero. Vitest and a fresh full registry installation were unavailable offline.
 
 ## Roadmap
 
 Extend label checks to form fields, links and image alternatives, then add contrast, document structure and keyboard checks. Improve runtime-to-source mapping and authenticated state coverage before broadening automated edits.
 
 MIT licensed. See LICENSE.
+
 

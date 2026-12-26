@@ -1,7 +1,9 @@
 import { test } from './runner';
 import assert from 'node:assert/strict';
-import { scan, collect } from '../packages/scanner';
+import { scan, collect, scannerBackend } from '../packages/scanner';
 test('fixture and known intents', () => {
+  console.log('Active parser',scannerBackend);
+  if(process.env.ACCESSFIX_REQUIRE_MORPH==='1')assert.equal(scannerBackend,'ts-morph');
   const {
     issues
   } = collect('apps/demo-nextjs');
@@ -30,3 +32,4 @@ test('hand-labelled native and custom cases', () => {
     fn
   });
 });
+

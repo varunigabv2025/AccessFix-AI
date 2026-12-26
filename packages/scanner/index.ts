@@ -8,8 +8,9 @@ let morph: any;
 try {
   morph = load('ts-morph');
 } catch (e: any) {
-  if (e.code !== 'MODULE_NOT_FOUND') throw e;
+  if (e.code !== 'MODULE_NOT_FOUND' || process.env.ACCESSFIX_REQUIRE_MORPH === '1' || !String(e.message).startsWith("Cannot find module 'ts-morph'")) throw e;
 }
+export const scannerBackend = morph ? 'ts-morph' : 'typescript';
 export function scan(file: string, source: string) {
   const T: typeof ts = morph?.ts || ts;
   const s: ts.SourceFile = morph ? new morph.Project({
@@ -59,3 +60,4 @@ export function collect(root: string) {
     issues: [...files].flatMap(([file, source]) => scan(file, source))
   };
 }
+

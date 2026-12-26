@@ -1,11 +1,23 @@
+import ts from 'typescript';
+import {preview} from '../patch-engine/preview';
 import type { Issue } from '../rules';
-export async function suggest(issue: Issue) {
-  const key = process.env.GEMINI_API_KEY;
+export async function suggest(issue: Issue, send:typeof fetch=fetch, key=process.env.GEMINI_API_KEY) {
   if (!key) throw Error('Gemini is disabled. Enter the intended action manually.');
-  const context = issue.code.match(/\b(?:handle|on)[A-Z]\w*|\b[A-Z]\w*Icon\b/g)?.slice(0, 5);
+  const source=ts.createSourceFile('button.tsx',issue.code,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX)
+  const context:string[]=[]
+  function visit(node:ts.Node){
+    if(ts.isJsxAttribute(node)&&node.name.getText(source)==='onClick'&&node.initializer&&ts.isJsxExpression(node.initializer)){
+      const handler=node.initializer.expression
+      if(handler&&ts.isIdentifier(handler)&&/^(on|handle)[A-Z]\w{0,60}$/.test(handler.text))context.push(handler.text)
+    }
+    if((ts.isJsxOpeningElement(node)||ts.isJsxSelfClosingElement(node))&&ts.isIdentifier(node.tagName)&&/^[A-Z]\w{0,60}Icon$/.test(node.tagName.text))context.push(node.tagName.text)
+    ts.forEachChild(node,visit)
+  }
+  visit(source)
+  if(context.length>5)throw Error('Too many possible actions. Review manually.')
   if (!context?.length) throw Error('Insufficient context. Ask the component author.');
   const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+  const res = await send('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
@@ -36,10 +48,12 @@ export async function suggest(issue: Issue) {
     })
   });
   if (!res.ok) throw Error('Gemini unavailable. Use manual review.');
-  const value = JSON.parse((await res.json()).candidates[0].content.parts[0].text);
-  if (typeof value.label !== 'string' || !value.label.trim() || value.label.length > 90 || typeof value.reason !== 'string' || value.reason.length > 500) throw Error('No reliable suggestion');
-  return {
-    label: value.label,
-    reason: value.reason
-  };
+  try{
+    const value=JSON.parse((await res.json()).candidates[0].content.parts[0].text)
+    if(typeof value.reason!=='string'||!value.reason.trim()||value.reason.length>500)throw Error()
+    preview(issue,value.label)
+    return {label:value.label.trim(),reason:value.reason.trim()}
+  }catch{
+    throw Error('No reliable suggestion. Review manually.')
+  }
 }

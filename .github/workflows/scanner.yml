@@ -1,0 +1,35 @@
+name: Scanner integration
+on:
+  push:
+    paths:
+      - '.github/workflows/scanner.yml'
+      - 'packages/scanner/**'
+      - 'packages/rules/**'
+      - 'tests/scanner.test.ts'
+      - 'apps/demo-nextjs/app/**'
+      - 'package.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ts-morph:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install scanner dependencies in isolation
+        run: |
+          mkdir -p "$RUNNER_TEMP/scanner/app"
+          cp -R packages apps tests "$RUNNER_TEMP/scanner/app/"
+          node -e "const d=require('./package.json').dependencies;require('fs').writeFileSync(process.env.RUNNER_TEMP+'/scanner/app/package.json',JSON.stringify({private:true,dependencies:{typescript:d.typescript,'ts-morph':d['ts-morph'],tsx:'^4.20.5'}}))"
+          cd "$RUNNER_TEMP/scanner/app"
+          npm install --no-fund --no-audit
+      - name: Require ts-morph and test source classifications
+        run: |
+          cd "$RUNNER_TEMP/scanner/app"
+          ACCESSFIX_REQUIRE_MORPH=1 node --import tsx --test tests/scanner.test.ts

@@ -14,7 +14,7 @@ const root = fs.realpathSync(directory),
   fixture = root === fs.realpathSync('apps/demo-nextjs');
 const pages = routes.length ? routes : ['/'];
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(base) || pages.some(p => new URL(p, base).origin !== base)) throw Error('Use a loopback origin and relative paths');
-const db = new DatabaseSync('history.sqlite');
+const db = new DatabaseSync(process.env.ACCESSFIX_HISTORY || 'history.sqlite');
 db.exec('CREATE TABLE IF NOT EXISTS events(project TEXT, at TEXT, action TEXT, total INTEGER, detail TEXT)');
 const token = randomBytes(32).toString('hex');
 let state: ReturnType<typeof collect> | undefined,
@@ -120,3 +120,4 @@ http.createServer(async (req, res) => {
     busy = false;
   }
 }).listen(4317, '127.0.0.1', () => console.log('Authorized project:', root, '\nOpen ' + origin + '/#local=' + token));
+
